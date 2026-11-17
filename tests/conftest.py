@@ -13,6 +13,8 @@ def spark(tmp_path_factory) -> SparkSession:
         warehouse_path=str(base / "warehouse"),
         metastore_path=str(base / "metastore_db"),
     )
+    # Test datasets are tiny, so one shuffle partition is much faster than the local default.
+    session.conf.set("spark.sql.shuffle.partitions", "1")
     ensure_schema(session)
     yield session
     session.stop()

@@ -263,7 +263,7 @@ def generate(
         "dirty_rows": sum(dirt_counts.values()),
         "dirt_by_type": dict(sorted(dirt_counts.items())),
     }
-    logger.info("generated landing files in %s: %s", out_dir, summary)
+    logger.info("wrote landing files to %s: %s", out_dir, summary)
     return summary
 
 
