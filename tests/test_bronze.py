@@ -21,19 +21,13 @@ def landing(tmp_path):
     return str(tmp_path)
 
 
-@pytest.fixture
-def clean_bronze(spark):
-    for name in [config.BRONZE_TXN_TABLE, config.BRONZE_ACCT_TABLE, config.PROCESSED_FILES_TABLE]:
-        spark.sql(f"DROP TABLE IF EXISTS {config.table(name)}")
-
-
 def test_txn_file_date_parses_only_daily_extracts():
     assert txn_file_date("transactions_20240301.csv") == date(2024, 3, 1)
     assert txn_file_date("accounts.csv") is None
     assert txn_file_date("transactions_latest.csv") is None
 
 
-def test_rerun_does_not_reload_processed_files(spark, landing, clean_bronze):
+def test_rerun_does_not_reload_processed_files(spark, landing, reset_tables):
     first = ingest_bronze(spark, "run_1", date(2024, 3, 2), landing)
     second = ingest_bronze(spark, "run_2", date(2024, 3, 2), landing)
 
@@ -44,7 +38,7 @@ def test_rerun_does_not_reload_processed_files(spark, landing, clean_bronze):
     assert {r._batch_id for r in bronze.select("_batch_id").distinct().collect()} == {"run_1"}
 
 
-def test_run_date_controls_which_files_load(spark, landing, clean_bronze):
+def test_run_date_controls_which_files_load(spark, landing, reset_tables):
     ingest_bronze(spark, "run_1", date(2024, 3, 2), landing)
     later = ingest_bronze(spark, "run_2", date(2024, 3, 3), landing)
 
@@ -53,7 +47,7 @@ def test_run_date_controls_which_files_load(spark, landing, clean_bronze):
     assert files.where("batch_id = 'run_2'").first().file_name == "transactions_20240303.csv"
 
 
-def test_audit_columns_are_populated(spark, landing, clean_bronze):
+def test_audit_columns_are_populated(spark, landing, reset_tables):
     ingest_bronze(spark, "run_1", date(2024, 3, 1), landing)
     row = spark.table(config.table(config.BRONZE_TXN_TABLE)).first()
     assert row._source_file == "transactions_20240301.csv"

@@ -1,6 +1,7 @@
 import pytest
 from pyspark.sql import SparkSession
 
+from config import config
 from src.spark_session import ensure_schema, get_spark
 
 
@@ -15,3 +16,9 @@ def spark(tmp_path_factory) -> SparkSession:
     ensure_schema(session)
     yield session
     session.stop()
+
+
+@pytest.fixture
+def reset_tables(spark) -> None:
+    for row in spark.sql(f"SHOW TABLES IN {config.SCHEMA}").collect():
+        spark.sql(f"DROP TABLE IF EXISTS {config.SCHEMA}.{row.tableName}")
