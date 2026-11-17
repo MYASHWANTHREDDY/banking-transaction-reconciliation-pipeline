@@ -100,3 +100,13 @@ def test_rerunning_silver_for_same_batch_is_idempotent(spark, landing, reset_tab
     assert rerun["updated"] == 0
     assert spark.table(config.table(config.SILVER_TXN_TABLE)).count() == silver_count
     assert spark.table(config.table(config.QUARANTINE_TABLE)).count() == quarantine_count
+
+
+def test_empty_batch_reports_zero_merge_counts(spark, landing, reset_tables):
+    run_batch(spark, "run_1", date(2024, 3, 3), landing)
+
+    empty = run_batch(spark, "run_2", date(2024, 3, 3), landing)
+
+    assert empty["rows_in"] == 0
+    assert empty["inserted"] == 0
+    assert empty["updated"] == 0

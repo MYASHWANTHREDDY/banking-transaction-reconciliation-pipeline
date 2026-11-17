@@ -3,6 +3,7 @@ from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 from config import config
+from src.delta_utils import current_version, merge_counts
 from src.logger import get_logger
 from src.validation import add_failed_rules, flag_known_accounts, split_valid_invalid
 
@@ -116,6 +117,7 @@ def merge_into_silver(spark: SparkSession, valid_df: DataFrame) -> dict:
         source.limit(0).write.format("delta").saveAsTable(name)
 
     target = DeltaTable.forName(spark, name)
+    version_before = current_version(target)
     (
         target.alias("t")
         .merge(source.alias("s"), "t.txn_id = s.txn_id")
@@ -123,11 +125,7 @@ def merge_into_silver(spark: SparkSession, valid_df: DataFrame) -> dict:
         .whenNotMatchedInsertAll()
         .execute()
     )
-    metrics = target.history(1).select("operationMetrics").first()[0]
-    return {
-        "inserted": int(metrics.get("numTargetRowsInserted", 0)),
-        "updated": int(metrics.get("numTargetRowsUpdated", 0)),
-    }
+    return merge_counts(target, version_before)
 
 
 def transform_silver(spark: SparkSession, run_id: str) -> dict:

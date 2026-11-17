@@ -5,6 +5,7 @@ from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 from config import config
+from src.delta_utils import current_version, merge_counts
 from src.logger import get_logger
 from src.sql_loader import load_queries
 
@@ -42,6 +43,7 @@ def merge_fact(spark: SparkSession, fact_df: DataFrame) -> dict:
     if not spark.catalog.tableExists(name):
         fact_df.limit(0).write.format("delta").saveAsTable(name)
     target = DeltaTable.forName(spark, name)
+    version_before = current_version(target)
     (
         target.alias("t")
         .merge(fact_df.alias("s"), "t.txn_id = s.txn_id")
@@ -49,11 +51,7 @@ def merge_fact(spark: SparkSession, fact_df: DataFrame) -> dict:
         .whenNotMatchedInsertAll()
         .execute()
     )
-    metrics = target.history(1).select("operationMetrics").first()[0]
-    return {
-        "inserted": int(metrics.get("numTargetRowsInserted", 0)),
-        "updated": int(metrics.get("numTargetRowsUpdated", 0)),
-    }
+    return merge_counts(target, version_before)
 
 
 def build_dim_account(spark: SparkSession) -> None:
